@@ -1,0 +1,21 @@
+{
+  "name": "haipac-dashboard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "dependencies": {
+    "firebase": "^13.2.0",
+    "jsbarcode": "^3.12.3"
+  },
+  "devDependencies": {
+    "vite": "^7.2.2"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.14.7"
+  }
+}
