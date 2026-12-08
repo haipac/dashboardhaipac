@@ -15,6 +15,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+      VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
     steps:
       - name: Check out source
         uses: actions/checkout@v6
@@ -30,6 +33,11 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Validate Firebase client config
+        run: |
+          test -n "$VITE_FIREBASE_API_KEY" || { echo "::error::Set the VITE_FIREBASE_API_KEY repository variable."; exit 1; }
+          test -n "$VITE_FIREBASE_APP_ID" || { echo "::error::Set the VITE_FIREBASE_APP_ID repository variable."; exit 1; }
 
       - name: Build dashboard
         run: npm run build
