@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
     : "";
 
   return {
+    // Relative URLs work both on the GitHub project URL and the custom domain.
+    base: "./",
     plugins: [
       {
         name: "github-pages-spa-fallback",

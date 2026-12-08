@@ -5,6 +5,7 @@ import JsBarcode from "jsbarcode";
 import "./styles.css";
 
 const $ = (selector) => document.querySelector(selector);
+const appBasePath = new URL(import.meta.env.BASE_URL, location.href).pathname;
 const state = { user: null, role: "", agencyId: "", agencies: [], locations: [], couriers: [], movements: [], active: "overview", shipments: [], busy: false, error: "" };
 let invitationFlow = false;
 const icons = { overview: "◫", intake: "＋", storage: "▦", picking: "↗", delivery: "⌁", pickup: "↙", history: "◷", team: "♙" };
@@ -58,7 +59,7 @@ function renderInvitationPassword(message = "") {
     try {
       await setAccountPassword(password);
       invitationFlow = false;
-      history.replaceState({}, "", "/");
+      history.replaceState({}, "", appBasePath);
       await loadDashboard();
     } catch { status.textContent = "Impossible d’enregistrer le mot de passe. Demande une nouvelle invitation à l’administrateur."; button.disabled = false; }
   });
