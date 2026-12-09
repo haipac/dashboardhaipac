@@ -1,5 +1,5 @@
 import { initializeApp } from "firebase/app";
-import { connectAuthEmulator, getAuth, isSignInWithEmailLink, sendEmailVerification, sendPasswordResetEmail, sendSignInLinkToEmail, signInWithEmailAndPassword, signInWithEmailLink, signOut, updatePassword } from "firebase/auth";
+import { connectAuthEmulator, getAuth, isSignInWithEmailLink, sendEmailVerification, sendSignInLinkToEmail, signInWithEmailAndPassword, signInWithEmailLink, signOut, updatePassword } from "firebase/auth";
 
 const env = import.meta.env;
 const config = {
@@ -24,9 +24,6 @@ export async function signInWithPassword(email, password) {
     throw new Error("EMAIL_NOT_VERIFIED");
   }
   return credential.user;
-}
-export async function requestPasswordReset(email) {
-  await sendPasswordResetEmail(auth, email, { url: new URL(appBasePath, location.origin).href, handleCodeInApp: false });
 }
 export async function sendInvitationLink(email) {
   await sendSignInLinkToEmail(auth, email, { url: `${new URL(appBasePath, location.origin).href}?invitation=1`, handleCodeInApp: true });

@@ -1,5 +1,5 @@
 import { onAuthStateChanged } from "firebase/auth";
-import { acceptInvitationLink, auth, isInvitationLink, requestPasswordReset, sendInvitationLink, setAccountPassword, signInWithPassword, signOut } from "./firebase.js";
+import { acceptInvitationLink, auth, isInvitationLink, sendInvitationLink, setAccountPassword, signInWithPassword, signOut } from "./firebase.js";
 import { api } from "./api.js";
 import JsBarcode from "jsbarcode";
 import "./styles.css";
@@ -16,7 +16,7 @@ function esc(value = "") { return String(value).replace(/[&<>"']/g, (character) 
 function initials(value = "") { return value.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join(""); }
 
 function renderLogin(message = "") {
-  $("#app").innerHTML = `<main class="login-frame"><section class="login-card"><a class="brand" href="#"><img class="brand-mark-image" src="${brandMarkUrl}" alt="" width="40" height="40" aria-hidden="true"><span><b>HAIPAC</b><small>OPERATIONS</small></span></a><span class="eyebrow">ESPACE ÉQUIPE</span><h1>Chaque colis<br>à la bonne place.</h1><p class="login-copy">Connecte-toi avec le compte fourni par ton administrateur. Ton espace s’ouvrira selon ton rôle et ton agence.</p><form id="login-form"><label for="email">Adresse e-mail professionnelle</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nom@haipaclogistics.com" required><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="button button-primary" type="submit">Se connecter <span>↗</span></button></form><button class="password-reset" id="password-reset" type="button">Mot de passe oublié ?</button><p class="form-status" role="status" aria-live="polite">${esc(message)}</p><div class="login-foot"><span class="status-dot"></span>Connexion sécurisée par HAIPAC</div></section><aside class="login-art"><div class="art-grid"></div><div class="parcel-illustration"><span class="parcel-label">HPL · 0000 0000</span><div class="parcel-tape"></div><div class="barcode">▥ ▥ ▥ ▥ ▥ ▥ ▥ ▥</div></div><div class="art-caption"><span>FLUX LOGISTIQUE</span><b>Réception · Stockage · Livraison</b><small>Un suivi clair, de l’arrivée au dernier kilomètre.</small></div></aside></main>`;
+  $("#app").innerHTML = `<main class="login-frame"><section class="login-card"><a class="brand" href="#"><img class="brand-mark-image" src="${brandMarkUrl}" alt="" width="40" height="40" aria-hidden="true"><span><b>HAIPAC</b><small>OPERATIONS</small></span></a><span class="eyebrow">ESPACE ÉQUIPE</span><h1>Chaque colis<br>à la bonne place.</h1><p class="login-copy">Connecte-toi avec le compte fourni par ton administrateur. Ton espace s’ouvrira selon ton rôle et ton agence.</p><form id="login-form"><label for="email">Adresse e-mail professionnelle</label><input id="email" name="email" type="email" autocomplete="username" placeholder="nom@haipaclogistics.com" required><label for="password">Mot de passe</label><input id="password" name="password" type="password" autocomplete="current-password" required><button class="button button-primary" type="submit">Se connecter <span>↗</span></button></form><p class="form-status" role="status" aria-live="polite">${esc(message)}</p><div class="login-foot"><span class="status-dot"></span>Connexion sécurisée par HAIPAC</div></section><aside class="login-art"><div class="art-grid"></div><div class="parcel-illustration"><span class="parcel-label">HPL · 0000 0000</span><div class="parcel-tape"></div><div class="barcode">▥ ▥ ▥ ▥ ▥ ▥ ▥ ▥</div></div><div class="art-caption"><span>FLUX LOGISTIQUE</span><b>Réception · Stockage · Livraison</b><small>Un suivi clair, de l’arrivée au dernier kilomètre.</small></div></aside></main>`;
   const form = $("#login-form");
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -28,21 +28,10 @@ function renderLogin(message = "") {
     catch (error) {
       const message = error.message === "EMAIL_NOT_VERIFIED"
         ? "Vérifie ta boîte e-mail : nous venons d’envoyer un lien de vérification. Puis reconnecte-toi."
-        : "Connexion impossible. Vérifie ton adresse et ton mot de passe, ou demande une réinitialisation.";
+        : "Connexion impossible. Vérifie ton adresse et ton mot de passe, puis contacte ton administrateur si besoin.";
       renderLogin(message);
     }
     finally { if (button.isConnected) button.disabled = false; }
-  });
-  $("#password-reset").addEventListener("click", async (event) => {
-    const button = event.currentTarget;
-    const email = $("#email").value.trim();
-    if (!email) { $(".form-status").textContent = "Saisis d’abord ton adresse e-mail."; $("#email").focus(); return; }
-    button.disabled = true;
-    try { await requestPasswordReset(email); }
-    catch { /* Keep the response neutral so the page does not reveal whether an account exists. */ }
-    $(".form-status").textContent = "Si un compte existe pour cette adresse, un courriel de réinitialisation a été envoyé.";
-    $(".form-status").classList.add("success");
-    button.disabled = false;
   });
 }
 
