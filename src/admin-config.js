@@ -6,6 +6,11 @@ const RATE_BASE = { status: "draft", currency: "HTG", tierBasis: "rounded_billab
 function esc(value = "") { return String(value).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
 function normalize(value = "") { return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
 function departmentCode(name) { return DEPARTMENT_CODES[normalize(name)] || ""; }
+function businessDateToday() {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Port-au-Prince", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const part = (type) => parts.find((item) => item.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
 function communeCode(department, commune) {
   const code = departmentCode(department);
   const slug = commune.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -18,8 +23,13 @@ function errorText(error, fallback) {
     AUTH_INVALID: "La session n’a pas pu être vérifiée. Reconnecte-toi.",
     COMMUNE_NOT_COVERED: "Choisis une commune active comme point d’origine.",
     CREATE_NEW_VERSION_TO_CHANGE_ACTIVE_RATE: "Un barème actif ne se modifie pas directement. Crée une nouvelle version.",
+    RATE_CARD_INVALID: "Le service a refusé le barème : vérifie les dates d’effet et les champs de chaque palier.",
+    RATE_VERSION_INVALID: "L’identifiant de version du barème n’est pas valide.",
+    INTERNAL_ERROR: "Le service n’a pas pu enregistrer le brouillon. Réessaie; si l’erreur revient, contacte le support.",
   };
-  return messages[error?.message] || fallback;
+  if (messages[error?.message]) return messages[error.message];
+  if (error instanceof Error && !/^[A-Z0-9_]+$/.test(error.message)) return error.message;
+  return fallback;
 }
 function showMessage(root, message, type = "error") {
   const node = root.querySelector("[data-admin-message]");
@@ -51,7 +61,7 @@ function renderTier(zone, tier = {}) {
 function renderRateForm(rateCards, activeVersion) {
   const drafts = (rateCards || []).filter((card) => card.status === "draft");
   const active = (rateCards || []).find((card) => card.id === activeVersion);
-  return `<section class="panel admin-config-section"><div class="admin-config-heading"><div><span class="eyebrow">TARIFICATION</span><h2>Barème HTG</h2></div></div><p class="admin-config-help">Les tarifs ci-dessous s’appliquent par colis. Le poids facturable est le maximum entre poids réel et poids volumétrique (L × l × h ÷ 6000), au minimum 1 kg, arrondi au kilo supérieur.</p>${active ? `<div class="admin-current-rate"><b>Version active : ${esc(activeVersion)}</b><span>Elle reste inchangée tant qu’une nouvelle version n’est pas activée.</span></div>` : `<div class="admin-current-rate is-warning"><b>Aucun barème actif</b><span>Les devis restent indisponibles jusqu’à l’activation d’un tarif approuvé.</span></div>`}${drafts.length ? `<label class="admin-load-draft">Reprendre un brouillon existant<select data-load-draft><option value="">Choisir une version</option>${drafts.map((card) => `<option value="${esc(card.id)}">${esc(card.id)}</option>`).join("")}</select></label>` : ""}<form data-rate-form><div class="admin-rate-meta"><label>Nouvelle version<input name="version" maxlength="50" pattern="[A-Za-z0-9._-]{1,50}" placeholder="ex. tarif-decembre-v1" required></label><label>Poids maximum automatique (kg)<input name="maxAutoQuoteKg" type="number" min="1" max="1000" step="1" value="100" required></label></div><div class="admin-zone-grid">${Object.entries(ZONES).map(([zone, name]) => `<fieldset class="admin-zone"><legend>${name}</legend><div class="admin-tier-list" data-tier-list="${zone}">${renderTier(zone, { minBillableKg: 1, maxBillableKg: null })}</div><button type="button" class="admin-button secondary" data-add-tier="${zone}">＋ Ajouter un palier</button></fieldset>`).join("")}</div><p class="admin-config-help">Chaque zone doit avoir au moins un palier. Les paliers doivent commencer à 1 kg, se suivre sans trou et couvrir le poids maximum choisi. Utilise uniquement les montants approuvés par HAIPAC.</p><div class="admin-config-actions"><button class="admin-button secondary" type="submit">Enregistrer comme brouillon</button><button class="admin-button primary" type="button" data-activate-rate disabled>Activer le brouillon enregistré</button></div></form></section>`;
+  return `<section class="panel admin-config-section"><div class="admin-config-heading"><div><span class="eyebrow">TARIFICATION</span><h2>Barème HTG</h2></div></div><p class="admin-config-help">Les tarifs ci-dessous s’appliquent par colis. Le poids facturable est le maximum entre poids réel et poids volumétrique (L × l × h ÷ 6000), au minimum 1 kg, arrondi au kilo supérieur.</p>${active ? `<div class="admin-current-rate"><b>Version active : ${esc(activeVersion)}</b><span>Elle reste inchangée tant qu’une nouvelle version n’est pas activée.</span></div>` : `<div class="admin-current-rate is-warning"><b>Aucun barème actif</b><span>Les devis restent indisponibles jusqu’à l’activation d’un tarif approuvé.</span></div>`}${drafts.length ? `<label class="admin-load-draft">Reprendre un brouillon existant<select data-load-draft><option value="">Choisir une version</option>${drafts.map((card) => `<option value="${esc(card.id)}">${esc(card.id)}</option>`).join("")}</select></label>` : ""}<form data-rate-form><div class="admin-rate-meta"><label>Nouvelle version<input name="version" maxlength="50" pattern="[A-Za-z0-9._-]{1,50}" placeholder="ex. tarif-decembre-v1" required></label><label>Poids maximum automatique (kg)<input name="maxAutoQuoteKg" type="number" min="1" max="1000" step="1" value="100" required></label><label>Date de début d’effet<input name="effectiveFrom" type="date" value="${businessDateToday()}" required></label><label>Date de fin d’effet (facultative)<input name="effectiveUntil" type="date"></label></div><div class="admin-zone-grid">${Object.entries(ZONES).map(([zone, name]) => `<fieldset class="admin-zone"><legend>${name}</legend><div class="admin-tier-list" data-tier-list="${zone}">${renderTier(zone, { minBillableKg: 1, maxBillableKg: null })}</div><button type="button" class="admin-button secondary" data-add-tier="${zone}">＋ Ajouter un palier</button></fieldset>`).join("")}</div><p class="admin-config-help">Chaque zone doit avoir au moins un palier. Les paliers doivent commencer à 1 kg, se suivre sans trou et couvrir le poids maximum choisi. Utilise uniquement les montants approuvés par HAIPAC.</p><div class="admin-config-actions"><button class="admin-button secondary" type="submit">Enregistrer comme brouillon</button><button class="admin-button primary" type="button" data-activate-rate disabled>Activer le brouillon enregistré</button></div></form></section>`;
 }
 
 function renderAdmin(data) {
@@ -68,8 +78,17 @@ async function fetchAdminData(user, api) {
 
 function readRateForm(form) {
   const version = form.elements.version.value.trim();
+  const effectiveFrom = form.elements.effectiveFrom.value;
+  const effectiveUntil = form.elements.effectiveUntil.value || null;
   const maxAutoQuoteKg = Number(form.elements.maxAutoQuoteKg.value);
   if (!/^[A-Za-z0-9._-]{1,50}$/.test(version)) throw new Error("Saisis un identifiant de version valide.");
+  const isIsoDate = (value) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  };
+  if (!isIsoDate(effectiveFrom) || (effectiveUntil && !isIsoDate(effectiveUntil))) throw new Error("Saisis une date de début valide et, si nécessaire, une date de fin valide.");
+  if (effectiveUntil && effectiveUntil < effectiveFrom) throw new Error("La date de fin doit être le même jour ou après la date de début.");
   if (!Number.isInteger(maxAutoQuoteKg) || maxAutoQuoteKg < 1 || maxAutoQuoteKg > 1000) throw new Error("Le poids maximum doit être un entier entre 1 et 1000 kg.");
   const zones = {};
   for (const zone of Object.keys(ZONES)) {
@@ -101,11 +120,13 @@ function readRateForm(form) {
     if (last.maxBillableKg !== null && last.maxBillableKg < maxAutoQuoteKg) throw new Error(`La zone ${ZONES[zone]} doit couvrir jusqu’à ${maxAutoQuoteKg} kg.`);
     zones[zone] = tiers;
   }
-  return { ...RATE_BASE, version, maxAutoQuoteKg, zones };
+  return { ...RATE_BASE, version, effectiveFrom, effectiveUntil, maxAutoQuoteKg, zones };
 }
 
 function fillRateForm(form, card) {
   form.elements.version.value = card.version || card.id || "";
+  form.elements.effectiveFrom.value = card.effectiveFrom || businessDateToday();
+  form.elements.effectiveUntil.value = card.effectiveUntil || "";
   form.elements.maxAutoQuoteKg.value = card.maxAutoQuoteKg || 100;
   for (const zone of Object.keys(ZONES)) {
     const list = form.querySelector(`[data-tier-list="${zone}"]`);
@@ -216,7 +237,7 @@ export async function mountAdminConfiguration(root, user, api) {
         row.querySelector("[data-tier-additional]").required = first;
         row.querySelector("[data-tier-perkg]").required = !first;
       }
-      if (event.target.matches("[data-tier-min], [data-tier-max], [data-tier-method], [data-tier-first], [data-tier-additional], [data-tier-perkg], [name=version], [name=maxAutoQuoteKg]")) {
+      if (event.target.matches("[data-tier-min], [data-tier-max], [data-tier-method], [data-tier-first], [data-tier-additional], [data-tier-perkg], [name=version], [name=effectiveFrom], [name=effectiveUntil], [name=maxAutoQuoteKg]")) {
         rateForm.querySelector("[data-activate-rate]").disabled = true;
         delete rateForm.dataset.savedVersion;
       }
